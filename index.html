@@ -1,0 +1,1451 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>HUZ-396 nyílt világ</title>
+<style>
+  :root{
+    --ink:#f2f5f7; --dim:#aeb9c2; --accent:#ffb02e; --accent2:#39c2ff;
+    --panel:rgba(10,16,22,.86); --panel2:rgba(16,24,32,.94); --line:rgba(255,255,255,.14);
+    --danger:#ff5a4e; --ok:#52d273;
+    --bottom-pad:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0a1016;color:var(--ink);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    touch-action:none; user-select:none; -webkit-user-select:none;}
+  #scene{position:fixed;inset:0;}
+  #scene canvas{display:block;}
+  button{min-height:44px;min-width:44px;cursor:pointer;font-family:inherit;}
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:5;}
+  #topbar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;
+    padding:8px 10px calc(8px);gap:8px;}
+  #locBox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-width:170px;}
+  #locName{font-size:17px;font-weight:700;letter-spacing:.02em;}
+  #locSub{font-size:12px;color:var(--dim);margin-top:1px;}
+  #topBtns{display:flex;gap:8px;pointer-events:auto;}
+  .hbtn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:10px;
+    padding:8px 14px;font-size:14px;font-weight:600;}
+  .hbtn:active{background:rgba(255,176,46,.25);}
+  #lapBox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px;text-align:right;display:none;}
+  #lapBox .big{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;}
+  #lapBox .small{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;}
+  /* minimap — nagyobb, kontrasztosabb, vastagabb vonalakkal */
+  #minimapWrap{position:absolute;left:10px;bottom:calc(118px + var(--bottom-pad));width:200px;height:200px;
+    background:rgba(10,24,17,.92);border:2px solid rgba(255,255,255,.38);border-radius:12px;overflow:hidden;}
+  #minimap{width:200px;height:200px;display:block;}
+  #minimapWrap .tag{position:absolute;top:5px;left:9px;font-size:12px;font-weight:700;letter-spacing:.12em;color:#eef4f0;text-shadow:0 1px 2px #000;}
+  /* speedo */
+  #speedo{position:absolute;right:12px;bottom:calc(118px + var(--bottom-pad));text-align:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 16px 8px;min-width:118px;}
+  #speedVal{font-size:38px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;}
+  #speedUnit{font-size:12px;color:var(--dim);letter-spacing:.15em;}
+  #gearRow{font-size:12px;color:var(--accent);font-weight:700;margin-top:2px;letter-spacing:.08em;}
+  /* touch controls */
+  #touch{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;
+    padding:0 12px calc(10px + var(--bottom-pad));pointer-events:none;}
+  .cluster{display:flex;gap:12px;align-items:flex-end;pointer-events:auto;}
+  .tbtn{width:76px;height:76px;border-radius:50%;border:2px solid var(--line);background:rgba(10,16,22,.72);
+    color:var(--ink);font-size:30px;font-weight:800;display:flex;align-items:center;justify-content:center;}
+  .tbtn.on{background:rgba(255,176,46,.45);border-color:var(--accent);}
+  .pedal{width:84px;height:96px;border-radius:16px;font-size:15px;letter-spacing:.06em;}
+  #btnGas{background:rgba(28,80,40,.78);border-color:#3f9e57;}
+  #btnGas.on{background:rgba(82,210,115,.55);}
+  #btnBrake{background:rgba(90,26,22,.78);border-color:#b04038;}
+  #btnBrake.on{background:rgba(255,90,78,.5);}
+  #msg{position:absolute;top:64px;left:50%;transform:translateX(-50%);background:var(--panel2);
+    border:1px solid var(--accent);color:var(--ink);padding:10px 20px;border-radius:12px;font-size:17px;
+    font-weight:700;display:none;text-align:center;max-width:88vw;}
+  /* ---------- Overlays ---------- */
+  .overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    background:rgba(4,8,12,.55);padding:10px;}
+  .card{background:var(--panel2);border:1px solid var(--line);border-radius:18px;max-width:860px;width:100%;
+    max-height:calc(100vh - 20px);overflow-y:auto;padding:18px 20px;box-shadow:0 18px 50px rgba(0,0,0,.5);}
+  .card h1{margin:0 0 2px;font-size:26px;letter-spacing:.01em;}
+  .card h2{margin:14px 0 8px;font-size:17px;}
+  .sub{color:var(--dim);font-size:14px;margin:0 0 10px;line-height:1.45;}
+  .carGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0;}
+  .carCard{border:2px solid var(--line);border-radius:14px;padding:10px;background:rgba(255,255,255,.04);cursor:pointer;text-align:left;color:var(--ink);}
+  .carCard.sel{border-color:var(--accent);background:rgba(255,176,46,.10);}
+  .carCard .nm{font-size:16px;font-weight:800;}
+  .carCard .tp{font-size:12px;color:var(--accent);font-weight:700;letter-spacing:.06em;}
+  .carCard .ds{font-size:12px;color:var(--dim);line-height:1.4;margin-top:3px;}
+  .statRow{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim);margin-top:5px;}
+  .statRow span{width:64px;flex:none;}
+  .bar{flex:1;height:6px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden;}
+  .bar i{display:block;height:100%;background:var(--accent2);border-radius:3px;}
+  .bigBtn{display:block;width:100%;background:var(--accent);color:#1a1206;border:none;border-radius:14px;
+    font-size:19px;font-weight:800;padding:14px;margin-top:12px;letter-spacing:.03em;}
+  .bigBtn:active{filter:brightness(1.15);}
+  .ghostBtn{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:12px;
+    padding:10px 16px;font-size:15px;font-weight:600;}
+  .keys{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--dim);margin-top:10px;}
+  .keys b{color:var(--ink);background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-weight:700;}
+  /* garage */
+  #garage{display:none;}
+  .tabs{display:flex;gap:8px;margin:10px 0 4px;flex-wrap:wrap;}
+  .tab{border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink);border-radius:10px;
+    padding:9px 16px;font-size:15px;font-weight:700;}
+  .tab.sel{background:var(--accent);color:#1a1206;border-color:var(--accent);}
+  .tuneRow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07);}
+  .tuneRow .lab{width:150px;flex:none;}
+  .tuneRow .lab b{display:block;font-size:15px;}
+  .tuneRow .lab small{color:var(--dim);font-size:12px;}
+  .stepper{display:flex;align-items:center;gap:8px;margin-left:auto;}
+  .stepper button{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);
+    background:rgba(255,255,255,.07);color:var(--ink);font-size:22px;font-weight:800;}
+  .pips{display:flex;gap:4px;}
+  .pip{width:20px;height:12px;border-radius:3px;background:rgba(255,255,255,.13);}
+  .pip.on{background:var(--accent);}
+  .swatches{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 4px;}
+  .sw{width:46px;height:46px;border-radius:12px;border:3px solid rgba(255,255,255,.25);cursor:pointer;padding:0;min-width:46px;}
+  .sw.sel{border-color:var(--accent);transform:scale(1.08);}
+  .optRow{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px;}
+  .opt{border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink);border-radius:10px;
+    padding:9px 14px;font-size:14px;font-weight:600;}
+  .opt.sel{background:var(--accent2);color:#06222f;border-color:var(--accent2);}
+  input[type=range]{width:170px;height:44px;accent-color:var(--accent);}
+  .gFoot{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  /* big map */
+  #mapOverlay{display:none;}
+  #bigmap{width:100%;height:auto;background:#0d2018;border-radius:12px;border:1px solid var(--line);}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--dim);margin-top:8px;}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;}
+  /* rotate warning */
+  #rotate{position:fixed;inset:0;z-index:60;display:none;background:#0a1016;color:var(--ink);
+    align-items:center;justify-content:center;text-align:center;padding:24px;}
+  #rotate .ph{font-size:64px;animation:tilt 1.6s ease-in-out infinite;}
+  #rotate h2{font-size:24px;margin:12px 0 6px;}
+  #rotate p{color:var(--dim);font-size:15px;margin:0;}
+  @keyframes tilt{0%,100%{transform:rotate(0deg)}50%{transform:rotate(90deg)}}
+  @media (orientation:portrait) and (pointer:coarse) and (max-width:900px){
+    #rotate{display:flex;flex-direction:column;}
+  }
+  /* állóban játszom: a figyelmeztetés végleg eltűnik ebben a munkamenetben */
+  body.portrait-ok #rotate{display:none !important;}
+  @media (prefers-reduced-motion:reduce){ #rotate .ph{animation:none;transform:rotate(90deg);} }
+  #errBox{position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#5c1610;color:#fff;
+    border-radius:10px;padding:10px 14px;font-size:13px;display:none;white-space:pre-wrap;}
+  @media (max-width:700px){
+    .carGrid{grid-template-columns:1fr;}
+    #minimapWrap{display:none;}
+    #speedo{bottom:calc(122px + var(--bottom-pad));padding:4px 12px 6px;min-width:96px;}
+    #speedVal{font-size:30px;}
+    .tbtn{width:68px;height:68px;}
+    .pedal{width:76px;height:88px;}
+    #locBox{min-width:0;}
+    #locName{font-size:15px;}
+    .card h1{font-size:22px;}
+    .tuneRow .lab{width:118px;}
+  }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="topbar">
+    <div id="locBox"><div id="locName">Éjszakai híd</div><div id="locSub">Kiindulópont · HUZ-396</div></div>
+    <div id="lapBox"><div class="big" id="lapInfo">Kör: 0</div><div class="small" id="lapTime">Idő: 0:00.0</div></div>
+    <div id="topBtns">
+      <button class="hbtn" id="btnMap">🗺 Térkép</button>
+      <button class="hbtn" id="btnGarage">🔧 Garázs</button>
+      <button class="hbtn" id="btnReset">↺ Vissza az útra</button>
+    </div>
+  </div>
+  <div id="msg"></div>
+  <div id="minimapWrap"><canvas id="minimap" width="400" height="400"></canvas><div class="tag">TÉRKÉP</div></div>
+  <div id="speedo"><div id="speedVal">0</div><div id="speedUnit">KM/H</div><div id="gearRow">PEUGEOT 206</div></div>
+  <div id="touch">
+    <div class="cluster">
+      <button class="tbtn" id="btnLeft" aria-label="Balra">◀</button>
+      <button class="tbtn" id="btnRight" aria-label="Jobbra">▶</button>
+    </div>
+    <div class="cluster">
+      <button class="tbtn pedal" id="btnBrake">FÉK</button>
+      <button class="tbtn pedal" id="btnGas">GÁZ</button>
+    </div>
+  </div>
+</div>
+
+<!-- START -->
+<div class="overlay" id="startScreen">
+  <div class="card">
+    <h1>HUZ-396 · Nyílt világ</h1>
+    <p class="sub">Szabad autózás egy nagy térképen: két falu szerpentines úttal, autópálya, versenypálya,
+      az éjszakai híd és a hajnali város. Válassz autót, tuningolj a garázsban, és indulj!</p>
+    <div class="carGrid" id="startCars"></div>
+    <button class="bigBtn" id="btnStart">▶ INDULÁS</button>
+    <div class="keys">
+      <span><b>W</b> gáz</span><span><b>S</b> fék / tolat</span><span><b>A</b> <b>D</b> kormány</span>
+      <span><b>G</b> garázs</span><span><b>M</b> térkép</span><span><b>R</b> vissza az útra</span>
+      <span>Mobilon: kormány bal oldalt, gáz / fék jobb oldalt.</span>
+    </div>
+  </div>
+</div>
+
+<!-- GARAGE -->
+<div class="overlay" id="garage">
+  <div class="card">
+    <h1>🔧 Garázs és tuning</h1>
+    <p class="sub" id="garageSub">A változtatások azonnal érződnek vezetés közben. A tuning ingyenes.</p>
+    <div class="tabs">
+      <button class="tab sel" data-tab="cars">Autók</button>
+      <button class="tab" data-tab="perf">Teljesítmény</button>
+      <button class="tab" data-tab="look">Külső</button>
+    </div>
+    <div id="tab-cars"><div class="carGrid" id="garageCars"></div></div>
+    <div id="tab-perf" style="display:none"></div>
+    <div id="tab-look" style="display:none">
+      <h2>Karosszéria színe</h2>
+      <div class="swatches" id="swColors"></div>
+      <h2>Felni</h2>
+      <div class="optRow" id="optRims"></div>
+      <h2>Motorháztető</h2>
+      <div class="optRow" id="optHood"></div>
+      <h2>Spoiler</h2>
+      <div class="optRow" id="optSpoiler"></div>
+      <h2>Fényszóró</h2>
+      <div class="optRow" id="optLights"></div>
+      <div class="tuneRow"><div class="lab"><b>Fényerő</b><small>A fényszóró erőssége</small></div>
+        <div class="stepper"><input type="range" id="rngLight" min="1" max="10" step="1" value="6"></div></div>
+    </div>
+    <div class="gFoot">
+      <button class="bigBtn" id="btnDrive" style="flex:1;margin-top:0">▶ VEZETÉS</button>
+      <button class="ghostBtn" id="btnResetTune">Tuning visszaállítása</button>
+    </div>
+  </div>
+</div>
+
+<!-- BIG MAP -->
+<div class="overlay" id="mapOverlay">
+  <div class="card">
+    <h1>🗺 A nyílt világ térképe</h1>
+    <canvas id="bigmap" width="900" height="640"></canvas>
+    <div class="legend">
+      <span><i style="background:#ffd34d"></i>Te</span>
+      <span><i style="background:#ff9d5c"></i>Hídvég</span>
+      <span><i style="background:#7dd0ff"></i>Hajnalfalu</span>
+      <span><i style="background:#c9a2ff"></i>Versenypálya</span>
+      <span><i style="background:#8be08b"></i>Autópálya (észak)</span>
+      <span><i style="background:#6ec3ff"></i>Éjszakai híd (rajt)</span>
+    </div>
+    <button class="bigBtn" id="btnCloseMap">Vissza a vezetéshez</button>
+  </div>
+</div>
+
+<!-- ROTATE -->
+<div id="rotate">
+  <div class="ph">📱</div>
+  <h2>Fordítsd el a telefont</h2>
+  <p>A játék fekvő módban játszható a legjobban — a kormány balra, a gáz és a fék jobbra kerül.</p>
+  <button class="bigBtn" id="btnPlayPortrait" style="max-width:340px;margin-top:20px">📱 Mégis játszom állóban</button>
+  <p style="margin-top:12px;font-size:13px">Álló módban a kormány és a pedálok kisebbek, de a játék ugyanúgy működik.</p>
+</div>
+
+<div id="errBox"></div>
+<script>
+window.addEventListener('error',function(e){var b=document.getElementById('errBox');b.style.display='block';b.textContent='Hiba: '+(e.message||e.error);});
+window.addEventListener('unhandledrejection',function(e){var b=document.getElementById('errBox');b.style.display='block';b.textContent='Hiba: '+(e.reason&&e.reason.message||e.reason);});
+</script>
+<script src="assets/three.min.js"></script>
+<script>
+'use strict';
+/* ================= ADATOK ================= */
+var CARS = {
+  peugeot: { id:'peugeot', name:'Peugeot 206', type:'A HŐS AUTÓ', plate:'HUZ-396',
+    desc:'Fehér, fekete motorháztetővel. Kiegyensúlyozott, könnyen vezethető — a híd hőse.',
+    color:0xf2f2ee, hood:'black', len:3.9, wid:1.72, hgt:0.62, cabinH:0.52,
+    top:37, acc:11.5, brake:17, grip:1.0, stats:{Sebesség:55,Gyorsulás:50,Fék:55,Úttartás:60} },
+  sport: { id:'sport', name:'Falco GT Sport', type:'SPORTAUTÓ', plate:'RAC-300',
+    desc:'Piros, alacsony és harapós. Nagy végsebesség, éles kormány, gyengébb lassú tapadás.',
+    color:0xc22418, hood:'body', len:4.2, wid:1.86, hgt:0.5, cabinH:0.4,
+    top:56, acc:17, brake:20, grip:1.12, stats:{Sebesség:92,Gyorsulás:85,Fék:80,Úttartás:78} },
+  limo: { id:'limo', name:'Baron 500 Limuzin', type:'LIMUZIN', plate:'LUX-500',
+    desc:'Sötétkék, hosszú és erős. Nehéz, nyugodt, nagy tempónál is stabil, lassabban gyorsul.',
+    color:0x1d2f52, hood:'body', len:5.1, wid:1.92, hgt:0.66, cabinH:0.56,
+    top:44, acc:9.5, brake:15.5, grip:0.92, stats:{Sebesség:70,Gyorsulás:42,Fék:48,Úttartás:66} }
+};
+var COLOR_CHOICES = [
+  {n:'Fehér',v:0xf2f2ee},{n:'Fekete',v:0x14161a},{n:'Piros',v:0xc22418},{n:'Kék',v:0x1d4f9c},
+  {n:'Sárga',v:0xf2b21b},{n:'Zöld',v:0x1f7a3d},{n:'Ezüst',v:0xb9c0c7},{n:'Narancs',v:0xe86a17},
+  {n:'Lila',v:0x5b2a86},{n:'Türkiz',v:0x159a8c}
+];
+var RIMS = [ {n:'Acél (sötét)',c:0x2c2f33,s:1.0}, {n:'Sport (ezüst)',c:0xc9ced4,s:1.08}, {n:'Króm (nagy)',c:0xeef2f6,s:1.18} ];
+var HOODS = [ {n:'Karosszéria szín',k:'body'}, {n:'Fekete',k:'black'}, {n:'Karbon',k:'carbon'} ];
+var SPOILERS = [ {n:'Nincs',k:0}, {n:'Kicsi',k:1}, {n:'Nagy szárny',k:2} ];
+var LIGHTCOLS = [ {n:'Fehér',v:0xfff6d8,c:'#fff6d8'}, {n:'Sárgás',v:0xffc46b,c:'#ffc46b'}, {n:'Jégkék',v:0x9fd8ff,c:'#9fd8ff'} ];
+var PERF = [
+  {k:'motor', n:'Motor / teljesítmény', d:'Nyers erő: gyorsulás és tempó', max:5},
+  {k:'gyorsulas', n:'Gyorsulás', d:'Mennyire harap induláskor', max:5},
+  {k:'vegsebesseg', n:'Végsebesség', d:'Áttétel és leszorítóerő: a csúcssebesség', max:5},
+  {k:'fek', n:'Fék', d:'Fékerő és fékút', max:5},
+  {k:'tapadas', n:'Tapadás / kormányzás', d:'Kanyarokban és kormánynál', max:5}
+];
+function defaultTune(carId){
+  var base = CARS[carId];
+  return { perf:{motor:0,gyorsulas:0,vegsebesseg:0,fek:0,tapadas:0},
+    color: base.color, rim: carId==='peugeot'?0:1, hood: base.hood,
+    spoiler: carId==='sport'?1:0, light:0, lightPow:6 };
+}
+var state = {
+  carId:'peugeot', playing:false, garageOpen:false, mapOpen:false,
+  tunes:{ peugeot:defaultTune('peugeot'), sport:defaultTune('sport'), limo:defaultTune('limo') },
+  speed:0, heading:0, laps:0, lapStart:0, bestLap:0, cpIndex:0, lapArmed:false
+};
+function tune(){ return state.tunes[state.carId]; }
+/* ================= MENTÉS (localStorage) ================= */
+var SAVE_KEY = 'huz396-nyilt-vilag-save-v1';
+function saveGame(){
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify({carId:state.carId, tunes:state.tunes})); }catch(e){}
+}
+function loadGame(){
+  try{
+    var raw = localStorage.getItem(SAVE_KEY); if(!raw) return;
+    var d = JSON.parse(raw); if(!d || typeof d!=='object') return;
+    if(d.carId && CARS[d.carId]) state.carId = d.carId;
+    if(d.tunes) Object.keys(CARS).forEach(function(id){
+      var s = d.tunes[id]; if(!s) return;
+      var t = defaultTune(id);
+      if(s.perf) Object.keys(t.perf).forEach(function(k){
+        if(typeof s.perf[k]==='number') t.perf[k]=Math.max(0,Math.min(5,s.perf[k]));
+      });
+      if(typeof s.color==='number') t.color=s.color;
+      if(typeof s.rim==='number' && RIMS[s.rim]) t.rim=s.rim;
+      if(typeof s.hood==='string' && HOODS.some(function(h){return h.k===s.hood;})) t.hood=s.hood;
+      if(typeof s.spoiler==='number') t.spoiler=Math.max(0,Math.min(2,s.spoiler));
+      if(typeof s.light==='number' && LIGHTCOLS[s.light]) t.light=s.light;
+      if(typeof s.lightPow==='number') t.lightPow=Math.max(1,Math.min(10,s.lightPow));
+      state.tunes[id]=t;
+    });
+  }catch(e){}
+}
+function effStats(){
+  var b = CARS[state.carId], t = tune().perf;
+  return {
+    top: b.top * (1 + 0.04*t.motor + 0.085*t.vegsebesseg),
+    acc: b.acc * (1 + 0.10*t.motor + 0.13*t.gyorsulas),
+    brake: b.brake * (1 + 0.13*t.fek),
+    grip: b.grip * (1 + 0.09*t.tapadas),
+    revTop: 9
+  };
+}
+/* ================= SZÍN / VILÁG ================= */
+var WORLD = 1000; // fél-szélesség → kb. 2 km × 2 km ≈ 4 km²
+var scene, camera, renderer, clock;
+var carGroup=null, carParts={};
+var colliders=[]; // {x,z,r}
+var roadNets=[];  // {pts:[Vector3], w}
+var roadSegs=[];  // előre kiszámolt útszakaszok a gyors távolságméréshez
+var zones=[];
+var lamps=[];
+var checkpoints=[];
+var trackPtsGlobal=null;
+var TRACK_CENTER = {x:60, z:430};
+var BRIDGE = {x:-300, z:60};
+var spawn = {x:-300, z:60, heading:Math.PI/2}; // a hídon Hídvégnél, kelet felé néz
+var audioCtx=null, engOsc=null, engGain=null;
+
+function mat(c,r,m){ return new THREE.MeshStandardMaterial({color:c, roughness:(r==null?0.85:r), metalness:(m==null?0:m)}); }
+function box(w,h,d,c,r,m){ var ms=new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(c,r,m)); ms.castShadow=true; return ms; }
+
+function initThree(){
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x1b2a44);
+  scene.fog = new THREE.Fog(0x27354f, 220, 1500);
+  camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 3200);
+  renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(1);
+  // Könnyített render: kisebb belső felbontás (CSS nagyítja teljes képernyőre)
+  // és kikapcsolt árnyéktérkép — az árnyék-passz minden képkockában újra
+  // lerenderelte az egész világot, ez fagyasztotta meg a főszálat indításkor.
+  renderer.setSize(Math.min(innerWidth,960), Math.min(innerHeight,540), false);
+  renderer.domElement.style.width='100%'; renderer.domElement.style.height='100%';
+  renderer.shadowMap.enabled = false;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  document.getElementById('scene').appendChild(renderer.domElement);
+  var hemi = new THREE.HemisphereLight(0xbdd3ff, 0x2c3a26, 0.95); scene.add(hemi);
+  var sun = new THREE.DirectionalLight(0xffd9a8, 1.5);
+  sun.position.set(-260, 320, -140); sun.castShadow = false;
+  sun.target = carGroup || new THREE.Object3D();
+  scene.add(sun); scene.userData.sun = sun;
+  var amb = new THREE.AmbientLight(0x40506a, 0.5); scene.add(amb);
+  clock = { last: performance.now() };
+  // Átméretezés késleltetve és csak valós változáskor: forgatáskor / nézetváltáskor
+  // így nem indul újra és újra a drága renderer-méretezés, nem akad meg a kép.
+  var resizeTimer = null, lastRW = 0, lastRH = 0;
+  addEventListener('resize', function(){
+    if(resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function(){
+      var w = Math.min(innerWidth,960), h = Math.min(innerHeight,540);
+      var asp = innerWidth/innerHeight;
+      if(w===lastRW && h===lastRH && camera.aspect===asp) return;
+      lastRW = w; lastRH = h;
+      camera.aspect = asp; camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }, 120);
+  });
+}
+
+/* Út szalag építése pontsorozatból */
+function roadMesh(pts, w, color, closed){
+  var n = pts.length, verts=[], idx=[], hw=w/2;
+  for(var i=0;i<n;i++){
+    var p = pts[i];
+    var pPrev = pts[Math.max(0,i-1)], pNext = pts[Math.min(n-1,i+1)];
+    if(closed){ pPrev = pts[(i-1+n)%n]; pNext = pts[(i+1)%n]; }
+    var dx = pNext.x-pPrev.x, dz = pNext.z-pPrev.z, L = Math.hypot(dx,dz)||1;
+    var nx = -dz/L, nz = dx/L;
+    verts.push(p.x+nx*hw, 0.06, p.z+nz*hw, p.x-nx*hw, 0.06, p.z-nz*hw);
+  }
+  var segs = closed? n : n-1;
+  for(var s=0;s<segs;s++){
+    var a = s*2, b = ((s+1)%n)*2;
+    idx.push(a,b,a+1, b,b+1,a+1);
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(verts,3));
+  g.setIndex(idx); g.computeVertexNormals();
+  var m = new THREE.Mesh(g, mat(color,0.95,0));
+  m.receiveShadow = true;
+  scene.add(m);
+  roadNets.push({pts:pts, w:w, color:color});
+  return m;
+}
+function centerLine(pts, closed, color){
+  // az összes szaggatott jel egy összevont geometriába kerül (gyors render)
+  var geos = [];
+  for(var i=0;i<pts.length-1;i+=2){
+    var p = pts[i];
+    var q = pts[Math.min(i+1,pts.length-1)];
+    var g = new THREE.BoxGeometry(0.28,0.03,3.2);
+    var m4 = new THREE.Matrix4()
+      .makeRotationY(Math.atan2(q.x-p.x, q.z-p.z))
+      .setPosition(p.x, 0.1, p.z);
+    g.applyMatrix4(m4);
+    geos.push(g);
+  }
+  if(!geos.length) return;
+  var merged = (THREE.BufferGeometryUtils && THREE.BufferGeometryUtils.mergeGeometries)
+    ? THREE.BufferGeometryUtils.mergeGeometries(geos) : geos[0];
+  var mesh = new THREE.Mesh(merged, mat(color||0xf5f2df,0.8,0));
+  scene.add(mesh);
+}
+function curvePts(ctrl, samples){
+  var c = new THREE.CatmullRomCurve3(ctrl.map(function(p){return new THREE.Vector3(p[0],0,p[1]);}));
+  return c.getPoints(samples||120);
+}
+function ellipsePts(cx,cz,rx,rz,n,rot){
+  var out=[]; rot=rot||0;
+  for(var i=0;i<n;i++){ var a=i/n*Math.PI*2;
+    var x=Math.cos(a)*rx, z=Math.sin(a)*rz;
+    out.push(new THREE.Vector3(cx + x*Math.cos(rot)-z*Math.sin(rot), 0, cz + x*Math.sin(rot)+z*Math.cos(rot)));
+  }
+  return out;
+}
+function makeSign(x,z,rotY,text,bg){
+  var grp = new THREE.Group();
+  var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,3,8), mat(0x8a9299,0.5,0.6));
+  pole.position.y=1.5; grp.add(pole);
+  var cv = document.createElement('canvas'); cv.width=512; cv.height=128;
+  var cx2 = cv.getContext('2d');
+  cx2.fillStyle = bg||'#14532d'; cx2.fillRect(0,0,512,128);
+  cx2.strokeStyle='#fff'; cx2.lineWidth=8; cx2.strokeRect(6,6,500,116);
+  cx2.fillStyle='#fff'; cx2.font='bold 56px Arial'; cx2.textAlign='center'; cx2.textBaseline='middle';
+  cx2.fillText(text,256,68);
+  var tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  var board = new THREE.Mesh(new THREE.BoxGeometry(3.6,0.95,0.08),
+    [mat(0x333,0.6),mat(0x333,0.6),mat(0x333,0.6),mat(0x333,0.6),
+     new THREE.MeshStandardMaterial({map:tex,roughness:0.6}), mat(0x222,0.6)]);
+  board.position.y=3.1; grp.add(board);
+  grp.position.set(x,0,z); grp.rotation.y=rotY;
+  scene.add(grp);
+}
+function makeLamp(x,z){
+  var grp = new THREE.Group();
+  var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.11,5.4,8), mat(0x3c4249,0.5,0.6));
+  pole.position.y=2.7; grp.add(pole);
+  var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22,10,8),
+    new THREE.MeshStandardMaterial({color:0xffd9a0, emissive:0xffb45e, emissiveIntensity:2.4}));
+  bulb.position.y=5.45; grp.add(bulb);
+  grp.position.set(x,0,z); scene.add(grp); lamps.push(grp);
+}
+function makeTree(x,z,s){
+  var grp = new THREE.Group();
+  var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22*s,0.3*s,1.8*s,7), mat(0x5a4230,0.95));
+  trunk.position.y=0.9*s; grp.add(trunk);
+  var crown = new THREE.Mesh(new THREE.ConeGeometry(1.5*s,3.6*s,8), mat(0x2c5d33,0.9));
+  crown.position.y=3.4*s; grp.add(crown);
+  grp.position.set(x,0,z); grp.rotation.y=Math.random()*3;
+  scene.add(grp); colliders.push({x:x,z:z,r:0.8*s});
+}
+function makeHouse(x,z,rotY,wallC,roofC,tall){
+  var grp = new THREE.Group();
+  var h = tall? (7+Math.random()*9) : 3.1;
+  var w = tall? 9+Math.random()*4 : 5.6+Math.random()*1.6;
+  var d = tall? 9 : 4.6+Math.random()*1.4;
+  var body = box(w,h,d,wallC,0.9); body.position.y=h/2; body.receiveShadow=true; grp.add(body);
+  if(!tall){
+    var roof = new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w,d)/2*0.82, 2.0, 4), mat(roofC,0.9));
+    roof.position.y = h+1.0; roof.rotation.y = Math.PI/4; roof.castShadow=true; grp.add(roof);
+    var door = box(0.9,1.9,0.08,0x4a3220,0.9); door.position.set(0,0.95,d/2+0.03); grp.add(door);
+  } else {
+    // világító ablakok textúrája
+    var cv=document.createElement('canvas'); cv.width=64; cv.height=96;
+    var c2=cv.getContext('2d'); c2.fillStyle='#20262e'; c2.fillRect(0,0,64,96);
+    for(var wy=6;wy<88;wy+=14) for(var wx=6;wx<52;wx+=14){
+      c2.fillStyle = Math.random()<0.55? '#ffd98a':'#39434f'; c2.fillRect(wx,wy,9,9);
+    }
+    var tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace;
+    var win = new THREE.Mesh(new THREE.BoxGeometry(w*0.86,h*0.9,0.06),
+      new THREE.MeshStandardMaterial({map:tex,roughness:0.7}));
+    win.position.set(0,h/2,d/2+0.02); grp.add(win);
+  }
+  var winMat = new THREE.MeshStandardMaterial({color:0xffe1a0, emissive:0xffca66, emissiveIntensity:1.1});
+  if(!tall){ var wm = new THREE.Mesh(new THREE.BoxGeometry(1.0,0.9,0.06), winMat);
+    wm.position.set(-1.5,1.8,d/2+0.03); grp.add(wm);
+    var wm2 = wm.clone(); wm2.position.x=1.5; grp.add(wm2); }
+  grp.position.set(x,0,z); grp.rotation.y=rotY;
+  scene.add(grp);
+  colliders.push({x:x,z:z,r:Math.max(w,d)/2+0.4});
+}
+function makeChurch(x,z){
+  var grp = new THREE.Group();
+  var nave = box(7,5,13,0xe8e0cc,0.9); nave.position.y=2.5; grp.add(nave);
+  var roof = new THREE.Mesh(new THREE.ConeGeometry(5.6,3,4), mat(0x7a3324,0.9));
+  roof.position.y=6.5; roof.rotation.y=Math.PI/4; roof.scale.z=1.7; roof.castShadow=true; grp.add(roof);
+  var tower = box(3.4,11,3.4,0xded2b8,0.9); tower.position.set(0,5.5,7.5); grp.add(tower);
+  var spire = new THREE.Mesh(new THREE.ConeGeometry(2.9,4.6,4), mat(0x37474f,0.8));
+  spire.position.set(0,13.3,7.5); spire.rotation.y=Math.PI/4; spire.castShadow=true; grp.add(spire);
+  var crossMat = new THREE.MeshStandardMaterial({color:0xffd34d, emissive:0xa87f00, emissiveIntensity:0.7});
+  var cv1 = new THREE.Mesh(new THREE.BoxGeometry(0.18,1.7,0.18), crossMat); cv1.position.set(0,16.4,7.5); grp.add(cv1);
+  var ch1 = new THREE.Mesh(new THREE.BoxGeometry(1.0,0.18,0.18), crossMat); ch1.position.set(0,16.6,7.5); grp.add(ch1);
+  var winMat = new THREE.MeshStandardMaterial({color:0xffd98a, emissive:0xffca66, emissiveIntensity:1.4});
+  var win = new THREE.Mesh(new THREE.CylinderGeometry(1.0,1.0,0.15,16), winMat);
+  win.rotation.x=Math.PI/2; win.position.set(0,8.6,9.25); grp.add(win);
+  var win2 = new THREE.Mesh(new THREE.BoxGeometry(1.1,2.4,0.12), winMat);
+  win2.position.set(3.56,3,2); win2.rotation.y=Math.PI/2; grp.add(win2);
+  grp.position.set(x,0,z); grp.rotation.y=-0.5;
+  scene.add(grp);
+  colliders.push({x:x,z:z,r:8});
+}
+function buildVillage(cx,cz,name,wallPalette){
+  zones.push({x:cx,z:cz,r:95,name:name,sub:'Falu · házak, táblák, lámpák'});
+  // helyi keresztutak
+  roadMesh([new THREE.Vector3(cx-70,0,cz), new THREE.Vector3(cx+70,0,cz)], 9, 0x3a3f45);
+  roadMesh([new THREE.Vector3(cx,0,cz-70), new THREE.Vector3(cx,0,cz+70)], 9, 0x3a3f45);
+  var placed=0, guard=0;
+  while(placed<13 && guard++<300){
+    var a=Math.random()*Math.PI*2, rr=26+Math.random()*52;
+    var x=cx+Math.cos(a)*rr, z=cz+Math.sin(a)*rr;
+    if(Math.abs(x-cx)<11||Math.abs(z-cz)<11) continue;
+    var bad=false;
+    for(var i=0;i<colliders.length;i++){ var dx=colliders[i].x-x,dz=colliders[i].z-z;
+      if(dx*dx+dz*dz<130){bad=true;break;} }
+    if(bad) continue;
+    makeHouse(x,z,Math.random()*Math.PI, wallPalette[placed%wallPalette.length], [0x7a3324,0x5d4037,0x37474f][placed%3], false);
+    placed++;
+  }
+  for(var t=0;t<6;t++){
+    var tx=cx+(Math.random()-0.5)*150, tz=cz+(Math.random()-0.5)*150;
+    if(Math.hypot(tx-cx,tz-cz)<16) continue;
+    makeTree(tx,tz,0.9+Math.random()*0.7);
+  }
+  for(var l=0;l<6;l++) makeLamp(cx-55+l*22, cz-6);
+  makeSign(cx-58, cz+9, Math.PI/2, name.toUpperCase());
+}
+function buildWorld(){
+  // talaj
+  var ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD*2+300, WORLD*2+300), mat(0x2e4a2a,1));
+  ground.rotation.x = -Math.PI/2; ground.position.y = -0.05; ground.receiveShadow = true; scene.add(ground);
+  // távoli dombok sziluettje
+  for(var i=0;i<10;i++){
+    var a = i/10*Math.PI*2, rr = WORLD+120+Math.random()*80;
+    var hill = new THREE.Mesh(new THREE.ConeGeometry(90+Math.random()*90, 60+Math.random()*70, 7), mat(0x22344a,1));
+    hill.position.set(Math.cos(a)*rr, 0, Math.sin(a)*rr); scene.add(hill);
+  }
+  // csillagok + hold (éjszakai hangulat)
+  var starGeo = new THREE.BufferGeometry(), sp=[];
+  for(var s2=0;s2<300;s2++){ var th=Math.random()*Math.PI*2, ph=Math.random()*0.9;
+    sp.push(Math.cos(th)*Math.cos(ph)*1400, Math.sin(ph)*1400+40, Math.sin(th)*Math.cos(ph)*1400); }
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp,3));
+  var sc = document.createElement('canvas'); sc.width=sc.height=32;
+  var sg = sc.getContext('2d'), grd = sg.createRadialGradient(16,16,0,16,16,16);
+  grd.addColorStop(0,'rgba(255,255,255,1)'); grd.addColorStop(1,'rgba(255,255,255,0)');
+  sg.fillStyle=grd; sg.fillRect(0,0,32,32);
+  var stars = new THREE.Points(starGeo, new THREE.PointsMaterial({size:9, map:new THREE.CanvasTexture(sc),
+    transparent:true, depthWrite:false, color:0xcfe0ff}));
+  scene.add(stars);
+  var moon = new THREE.Mesh(new THREE.SphereGeometry(28,16,12),
+    new THREE.MeshStandardMaterial({color:0xf4ecd8, emissive:0xd9cf9f, emissiveIntensity:0.9}));
+  moon.position.set(-700, 480, -800); scene.add(moon);
+
+  /* --- FOLYÓ + ÉJSZAKAI HÍD (Hídvégnél, észak-déli folyó) --- */
+  var river = new THREE.Mesh(new THREE.PlaneGeometry(36, WORLD*2),
+    new THREE.MeshStandardMaterial({color:0x14486e, roughness:0.25, metalness:0.35}));
+  river.rotation.x=-Math.PI/2; river.position.set(BRIDGE.x,0.02,0); scene.add(river);
+  zones.push({x:BRIDGE.x,z:BRIDGE.z,r:46,name:'Éjszakai híd',sub:'Kiindulópont Hídvégnél · a HUZ-396 otthona'});
+
+  /* --- UTAK --- */
+  // Híd útja: Hídvégből keletre, át a folyón, a szerpentin kezdetéig
+  var bridgeRoad = [new THREE.Vector3(-470,0,60), new THREE.Vector3(-380,0,60), new THREE.Vector3(-300,0,60),
+    new THREE.Vector3(-215,0,58), new THREE.Vector3(-166,0,18)];
+  roadMesh(bridgeRoad, 11, 0x33373d); centerLine(bridgeRoad,false);
+  // középső észak-déli mellékút: szerpentintől az autópályáig és a versenypályáig
+  var centralNS = [new THREE.Vector3(10,0,10), new THREE.Vector3(4,0,-140), new THREE.Vector3(0,0,-300), new THREE.Vector3(0,0,-388)];
+  roadMesh(centralNS, 9, 0x3a3f45); centerLine(centralNS,false);
+  var centralS = [new THREE.Vector3(10,0,14), new THREE.Vector3(24,0,140), new THREE.Vector3(40,0,250), new THREE.Vector3(38,0,294)];
+  roadMesh(centralS, 9, 0x3a3f45); centerLine(centralS,false);
+  // híd korlát + lámpák (a folyó fölött, x: -330..-270, út z=60)
+  for(var bx=-332;bx<=-268;bx+=8){
+    [53.9,66.1].forEach(function(rz){
+      var rail = box(7.6,1.0,0.25,0x9aa2ab,0.4,0.7); rail.position.set(bx,0.55,rz); scene.add(rail);
+    });
+  }
+  [-322,-300,-278].forEach(function(lx){ makeLamp(lx, 51); makeLamp(lx, 69); });
+  var bridgeLight = new THREE.PointLight(0xffbe78, 30, 60, 1.6);
+  bridgeLight.position.set(-300, 7, 60); scene.add(bridgeLight);
+  makeSign(-262, 74, -Math.PI/2, 'ÉJSZAKAI HÍD', '#1e3a5f');
+  makeSign(-352, 46, Math.PI/2, 'HÍDVÉG', '#14532d');
+
+  // SZERPENTIN a két falu között (középen, S-kanyarokkal)
+  var serp = curvePts([[-420,60],[-338,16],[-252,96],[-164,14],[-74,84],[10,10],[96,78],[182,6],[266,72],[352,8],[424,58],[480,40]], 170);
+  roadMesh(serp, 10, 0x3a3f45); centerLine(serp,false);
+  makeSign(-252, 110, 0.6, 'SZERPENTIN', '#7a4a12');
+  makeSign(266, 86, -0.6, 'SZERPENTIN', '#7a4a12');
+  // szerpentin menti fák
+  for(var ti=6; ti<serp.length-4; ti+=12){
+    var pp = serp[ti];
+    makeTree(pp.x+13, pp.z+9, 1+Math.random()*0.5);
+    makeTree(pp.x-12, pp.z-10, 0.9+Math.random()*0.5);
+  }
+
+  // AUTÓPÁLYA (észak, fent végigfut, egyenes, széles, 2x2 sáv)
+  var hw = [new THREE.Vector3(-980,0,-392), new THREE.Vector3(980,0,-392)];
+  roadMesh(hw, 26, 0x2c2f34);
+  [-6.5,6.5].forEach(function(off){
+    var lane=[]; for(var hx=-960;hx<=960;hx+=40) lane.push(new THREE.Vector3(hx,0,-392+off));
+    centerLine(lane,false,0xd8d8d8);
+  });
+  var hwEdge = new THREE.Mesh(new THREE.BoxGeometry(1960,0.05,0.5), mat(0xf0f0f0,0.7));
+  hwEdge.position.set(0,0.09,-392-13); scene.add(hwEdge);
+  var hwEdge2 = hwEdge.clone(); hwEdge2.position.z=-392+13; scene.add(hwEdge2);
+  zones.push({x:0,z:-392,r:70,name:'Autópálya',sub:'2×2 sáv · felhajtók mindkét falu felől'});
+  makeSign(-120, -374, 0, 'AUTÓPÁLYA', '#14532d');
+  makeSign(240, -374, 0, 'AUTÓPÁLYA', '#14532d');
+  for(var hl=-880; hl<=880; hl+=220) makeLamp(hl, -374);
+
+  // VERSENYPÁLYA (kelet, zárt kör — NEM ovális: hajtűk, S-kanyarok, sikán)
+  var trackCtrl = [
+    [-38,318],[38,292],[122,312],[178,354],[148,392],[206,428],[162,474],
+    [210,520],[132,548],[78,512],[62,566],[-12,558],[-48,508],[-8,462],
+    [-68,428],[-44,376]
+  ].map(function(p){ return new THREE.Vector3(p[0],0,p[1]); });
+  var trackCurve = new THREE.CatmullRomCurve3(trackCtrl, true, 'catmullrom', 0.55);
+  var track = trackCurve.getPoints(160);
+  trackPtsGlobal = track;
+  roadMesh(track, 15, 0x46484e, true);
+  // rajt-cél csík
+  var startP = track[0];
+  for(var sq=-3;sq<4;sq++){
+    var cell = new THREE.Mesh(new THREE.BoxGeometry(2.0,0.04,2.0), mat(sq%2? 0x111111:0xf2f2f2,0.7));
+    cell.position.set(startP.x+sq*2.0, 0.1, startP.z); scene.add(cell);
+  }
+  // gumifalak a pálya külső ívén (a szomszédos pontokból számolt normálissal)
+  for(var gi=0; gi<track.length; gi+=5){
+    var gp = track[gi];
+    var ga = track[(gi-1+track.length)%track.length], gb = track[(gi+1)%track.length];
+    var tdx = gb.x-ga.x, tdz = gb.z-ga.z, tl = Math.hypot(tdx,tdz)||1;
+    var nx = -tdz/tl, nz = tdx/tl;
+    // a pályaközép felőli oldal a belső — a külső oldalra tesszük a gumifalat
+    if((gp.x+nx-TRACK_CENTER.x)*(gp.x-TRACK_CENTER.x) + (gp.z+nz-TRACK_CENTER.z)*(gp.z-TRACK_CENTER.z) < 0){ nx=-nx; nz=-nz; }
+    var tire = new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,0.8,10), mat(gi%6? 0xb03030:0xe8e8e8,0.9));
+    tire.position.set(gp.x+nx*10.5, 0.4, gp.z+nz*10.5); tire.castShadow=true; scene.add(tire);
+    colliders.push({x:tire.position.x, z:tire.position.z, r:1.2});
+  }
+  // sikán-jelölés: sárga-fekete szegélykövek a pálya egyik szűk kanyarjában
+  for(var ci=40; ci<52; ci+=2){
+    var cp2 = track[ci];
+    var cube = new THREE.Mesh(new THREE.BoxGeometry(2.2,0.35,1.1), mat(ci%4? 0xf2c21b:0x14161a,0.8));
+    cube.position.set(cp2.x, 0.18, cp2.z); cube.rotation.y = Math.atan2(track[ci+1].x-cp2.x, track[ci+1].z-cp2.z);
+    scene.add(cube);
+  }
+  // ellenőrző pontok a pályán (sorrendben)
+  [0, 40, 80, 120].forEach(function(ix){ checkpoints.push(track[ix]); });
+  zones.push({x:TRACK_CENTER.x, z:TRACK_CENTER.z, r:215, name:'Versenypálya', sub:'Kanyargós körpálya · hajtűk, S-kanyarok, sikán · mért körök'});
+  makeSign(TRACK_CENTER.x-150, TRACK_CENTER.z-108, 0.8, 'VERSENYPÁLYA', '#4a1d6b');
+
+  /* --- FALVAK --- */
+  buildVillage(-420, 60, 'Hídvég', [0xd8cfc0, 0xc9b8a3, 0xb7c4ce, 0xe3d7bd]);
+  buildVillage(480, 40, 'Hajnalfalu', [0xcfd8dc, 0xe0d3b8, 0xd6c2b0, 0xbfcbd4]);
+  makeChurch(516, -16);
+  zones.push({x:516,z:-16,r:34,name:'Hajnalfalu temploma',sub:'A falu jelképe · torony és kereszt'});
+
+  /* --- HAJNALI VÁROS (délnyugat, a 2. szint otthona) --- */
+  zones.push({x:-150,z:300,r:85,name:'Hajnali város',sub:'A 2. szint otthona · hajnali fények'});
+  roadMesh([new THREE.Vector3(-210,0,300), new THREE.Vector3(-70,0,300)], 9, 0x3a3f45);
+  roadMesh([new THREE.Vector3(-150,0,240), new THREE.Vector3(-150,0,360)], 9, 0x3a3f45);
+  var cityPos = [[-185,270],[-120,265],[-85,277],[-180,333],[-130,337],[-90,330],[-200,305],[-65,315]];
+  cityPos.forEach(function(cp,i){ makeHouse(cp[0],cp[1],0,[0x8d9bab,0xa8b0ba,0x97a3b4][i%3],0x333,true); });
+  for(var cl=0;cl<5;cl++) makeLamp(-200+cl*32, 293);
+  makeSign(-214, 311, Math.PI/2, 'HAJNALI VÁROS', '#6b3410');
+
+  // szétszórt fák a mezőkön
+  for(var rt=0; rt<36; rt++){
+    var rx=(Math.random()-0.5)*1900, rz=(Math.random()-0.5)*1900;
+    if(Math.abs(rz+392)<26 || Math.abs(rx+300)<24 || Math.hypot(rx-TRACK_CENTER.x,rz-TRACK_CENTER.z)<190) continue;
+    makeTree(rx, rz, 0.8+Math.random()*0.9);
+  }
+}
+
+/* ============ BŐVÍTETT ÚTHÁLÓZAT: felhajtók, mellékutak, földutak ============ */
+function buildExtraNetwork(){
+  var ASPH = 0x3a3f45, DIRT = 0x8a6b45;
+
+  /* --- NYUGATI FELHAJTÓ CSOMÓPONT (Hídvég felől, északra az autópályához) --- */
+  var westLink = [new THREE.Vector3(-420,0,30), new THREE.Vector3(-420,0,-140), new THREE.Vector3(-420,0,-290)];
+  roadMesh(westLink, 10, ASPH); centerLine(westLink,false);
+  zones.push({x:-420,z:-330,r:60,name:'Hídvég felhajtó',sub:'Autópálya-felhajtó / lehajtó · nyilak és táblák jelölik'});
+  makeSign(-434, -282, Math.PI, 'FELHAJTÓ · AUTÓPÁLYA', '#14532d');
+  makeSign(-406, -180, Math.PI, 'AUTÓPÁLYA 2 KM', '#14532d');
+  for(var wl=0; wl<5; wl++) makeLamp(-428, -40-wl*55);
+
+  /* --- KELETI FELHAJTÓ CSOMÓPONT (Hajnalfalu felől, északra) --- */
+  var eastLink = [new THREE.Vector3(480,0,10), new THREE.Vector3(480,0,-140), new THREE.Vector3(480,0,-290)];
+  roadMesh(eastLink, 10, ASPH); centerLine(eastLink,false);
+  zones.push({x:480,z:-330,r:60,name:'Hajnalfalu felhajtó',sub:'Autópálya-felhajtó / lehajtó · nyilak és táblák jelölik'});
+  makeSign(466, -282, Math.PI, 'FELHAJTÓ · AUTÓPÁLYA', '#14532d');
+  makeSign(494, -180, Math.PI, 'AUTÓPÁLYA 2 KM', '#14532d');
+  for(var el=0; el<5; el++) makeLamp(488, -40-el*55);
+
+  /* --- ÉSZAKI MELLÉKÚT (az autópálya alatt, a két falu között) --- */
+  var north = curvePts([[-420,-20],[-498,-140],[-478,-272],[-280,-322],[40,-338],[280,-326],[420,-220],[462,-60],[480,-6]], 130);
+  roadMesh(north, 9, ASPH); centerLine(north,false);
+  makeSign(-486, -180, 1.2, 'ÉSZAKI ÚT', '#7a4a12');
+  zones.push({x:-478,z:-272,r:70,name:'Északi mellékút',sub:'Összekötő út az autópálya alatt'});
+
+  /* --- DÉLI ÖSSZEKÖTŐK: szerpentin → versenypálya, város → pálya --- */
+  var mid = curvePts([[96,78],[92,160],[72,246],[44,296]], 60);
+  roadMesh(mid, 9, ASPH); centerLine(mid,false);
+  makeSign(104, 170, -0.4, 'VERSENYPÁLYA', '#4a1d6b');
+  var south = curvePts([[-70,306],[-16,352],[22,398]], 50);
+  roadMesh(south, 9, ASPH); centerLine(south,false);
+
+  /* --- FÖLDUTAK --- */
+  var dirt1 = curvePts([[-420,112],[-352,182],[-262,232],[-186,272],[-158,292]], 70);
+  roadMesh(dirt1, 6, DIRT);
+  makeSign(-428, 122, 1.1, 'FÖLDÚT · VÁROS', '#5d4037');
+  if(trackPtsGlobal){
+    var dirtRing = trackPtsGlobal.map(function(p){
+      var dx=p.x-TRACK_CENTER.x, dz=p.z-TRACK_CENTER.z;
+      return new THREE.Vector3(TRACK_CENTER.x+dx*1.32, 0, TRACK_CENTER.z+dz*1.32);
+    });
+    roadMesh(dirtRing, 6, DIRT, true);
+  }
+  var dirt2 = curvePts([[182,6],[262,38],[348,58],[424,84],[462,66]], 70);
+  roadMesh(dirt2, 6, DIRT);
+  makeSign(194, 16, -0.7, 'FÖLDÚT · HAJNALFALU', '#5d4037');
+  zones.push({x:-262,z:232,r:60,name:'Mezei földút',sub:'Földút · lassabb, csúszósabb'});
+
+  /* --- FALVAKON BELÜLI UTCÁK (plusz utcaháló) --- */
+  [[-420,60],[480,40]].forEach(function(vc){
+    [-38,38].forEach(function(off){
+      roadMesh([new THREE.Vector3(vc[0]-66,0,vc[1]+off), new THREE.Vector3(vc[0]+66,0,vc[1]+off)], 7, ASPH);
+      roadMesh([new THREE.Vector3(vc[0]+off,0,vc[1]-66), new THREE.Vector3(vc[0]+off,0,vc[1]+66)], 7, ASPH);
+    });
+    for(var hh=0; hh<5; hh++){
+      var hx = vc[0]-52+hh*26, hz = vc[1]+52;
+      makeHouse(hx, hz, 0, [0xd8cfc0,0xc9b8a3,0xb7c4ce][hh%3], 0x7a3324, false);
+      makeHouse(hx+10, vc[1]-52, Math.PI, [0xcfd8dc,0xe0d3b8][hh%2], 0x5d4037, false);
+    }
+    for(var ll=0; ll<4; ll++) makeLamp(vc[0]-40+ll*26, vc[1]+32);
+  });
+
+  /* --- TÁVOLI MELLÉKUTAK a 2×2 km-es térkép szélei felé --- */
+  var westEdge = curvePts([[-486,60],[-640,30],[-810,70],[-930,40]], 60);
+  roadMesh(westEdge, 8, ASPH); centerLine(westEdge,false);
+  makeSign(-620, 44, 1.4, 'NYUGATI VÖLGY', '#14532d');
+  zones.push({x:-810,z:60,r:90,name:'Nyugati völgy',sub:'Mellékút a térkép szélén'});
+  var northEast = curvePts([[540,30],[680,-60],[830,-90],[940,-60]], 60);
+  roadMesh(northEast, 8, ASPH); centerLine(northEast,false);
+  zones.push({x:830,z:-80,r:90,name:'Keleti fennsík',sub:'Mellékút a térkép szélén'});
+  var southRoad = curvePts([[60,586],[40,730],[80,880],[60,960]], 60);
+  roadMesh(southRoad, 8, ASPH); centerLine(southRoad,false);
+  makeSign(74, 700, 0, 'DÉLI ÚT', '#14532d');
+  var southWest = curvePts([[-160,366],[-262,520],[-300,700],[-260,880]], 60);
+  roadMesh(southWest, 8, ASPH); centerLine(southWest,false);
+  [[-810,100],[-750,30],[830,-50],[880,-120],[-240,540],[60,760]].forEach(function(hp,i){
+    makeHouse(hp[0], hp[1], Math.random()*3, [0xd8cfc0,0xb7c4ce,0xe3d7bd][i%3], 0x37474f, false);
+  });
+}
+
+/* ================= AUTÓ ÉPÍTÉS ================= */
+function plateTexture(text){
+  var cv=document.createElement('canvas'); cv.width=256; cv.height=56;
+  var c=cv.getContext('2d');
+  c.fillStyle='#f4f6f8'; c.fillRect(0,0,256,56);
+  c.fillStyle='#1d4f9c'; c.fillRect(0,0,26,56);
+  c.fillStyle='#fff'; c.font='bold 15px Arial'; c.textAlign='center'; c.fillText('H',13,36);
+  c.fillStyle='#14161a'; c.font='bold 34px Arial'; c.fillText(text,146,40);
+  c.strokeStyle='#14161a'; c.lineWidth=4; c.strokeRect(2,2,252,52);
+  var t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+function buildCar(){
+  if(carGroup){ scene.remove(carGroup); }
+  var cfg = CARS[state.carId], t = tune();
+  carGroup = new THREE.Group(); carParts = {wheels:[], frontWheels:[]};
+  var L=cfg.len, W=cfg.wid, H=cfg.hgt;
+  var bodyMat = new THREE.MeshStandardMaterial({color:t.color, roughness:0.35, metalness:0.25});
+  carParts.bodyMat = bodyMat;
+  var body = new THREE.Mesh(new THREE.BoxGeometry(W, H, L), bodyMat);
+  body.position.y = 0.32+H/2; body.castShadow=true; carGroup.add(body); carParts.bodyY = body.position.y;
+  // lekerekített orr / far
+  var nose = new THREE.Mesh(new THREE.BoxGeometry(W*0.94, H*0.62, 0.5), bodyMat);
+  nose.position.set(0, 0.32+H*0.36, L/2+0.16); nose.castShadow=true; carGroup.add(nose);
+  // utastér üveggel
+  var cabin = new THREE.Mesh(new THREE.BoxGeometry(W*0.84, cfg.cabinH, L*0.46),
+    new THREE.MeshStandardMaterial({color:0x10151c, roughness:0.12, metalness:0.4}));
+  cabin.position.set(0, 0.32+H+cfg.cabinH/2-0.04, -L*0.05); cabin.castShadow=true; carGroup.add(cabin);
+  var roof = new THREE.Mesh(new THREE.BoxGeometry(W*0.8, 0.07, L*0.4), bodyMat);
+  roof.position.set(0, 0.32+H+cfg.cabinH+0.02, -L*0.05); carGroup.add(roof);
+  // motorháztető (elől, külön anyag a tuninghoz)
+  var hoodMat = new THREE.MeshStandardMaterial({color:0x14161a, roughness:0.4, metalness:0.3});
+  carParts.hoodMat = hoodMat;
+  var hood = new THREE.Mesh(new THREE.BoxGeometry(W*0.9, 0.07, L*0.3), hoodMat);
+  hood.position.set(0, 0.32+H+0.02, L*0.3); carGroup.add(hood);
+  // lökhárítók + díszléc
+  var bumF = box(W*0.98, 0.22, 0.24, 0x1b1e22, 0.6); bumF.position.set(0,0.42,L/2+0.3); carGroup.add(bumF);
+  var bumB = box(W*0.98, 0.22, 0.24, 0x1b1e22, 0.6); bumB.position.set(0,0.42,-L/2-0.08); carGroup.add(bumB);
+  var trim = box(W+0.03, 0.09, L*0.7, 0x1b1e22, 0.6); trim.position.set(0,0.52,0); carGroup.add(trim);
+  // fényszórók
+  var lightMat = new THREE.MeshStandardMaterial({color:0xfff6d8, emissive:0xffedb8, emissiveIntensity:2.2});
+  carParts.lightMat = lightMat;
+  [-1,1].forEach(function(s){
+    var hl = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.17,0.08), lightMat);
+    hl.position.set(s*W*0.3, 0.32+H*0.62, L/2+0.42); carGroup.add(hl);
+    var tl = new THREE.Mesh(new THREE.BoxGeometry(0.4,0.14,0.06),
+      new THREE.MeshStandardMaterial({color:0x7a1410, emissive:0xb02020, emissiveIntensity:1.2}));
+    tl.position.set(s*W*0.3, 0.32+H*0.66, -L/2-0.2); carGroup.add(tl);
+    var spot = new THREE.SpotLight(0xfff2cf, 60, 60, 0.5, 0.5, 1.2);
+    spot.position.set(s*W*0.3, 0.85, L/2+0.4);
+    var tgt = new THREE.Object3D(); tgt.position.set(s*W*0.45, 0, L/2+30);
+    carGroup.add(tgt); spot.target = tgt; carGroup.add(spot);
+    (carParts.spots = carParts.spots||[]).push(spot);
+  });
+  // rendszám elől/hátul
+  var pt = plateTexture(cfg.plate);
+  var plateMat = new THREE.MeshStandardMaterial({map:pt, roughness:0.5});
+  var plF = new THREE.Mesh(new THREE.BoxGeometry(0.92,0.2,0.03), plateMat);
+  plF.position.set(0,0.34,L/2+0.44); carGroup.add(plF);
+  var plB = plF.clone(); plB.position.z = -L/2-0.21; plB.rotation.y = Math.PI; carGroup.add(plB);
+  // kerekek
+  var rim = RIMS[t.rim];
+  var tireGeo = new THREE.CylinderGeometry(0.34*rim.s, 0.34*rim.s, 0.24, 18);
+  var hubGeo = new THREE.CylinderGeometry(0.19*rim.s, 0.19*rim.s, 0.26, 10);
+  carParts.rimMats = [];
+  [[-1,1],[1,1],[-1,-1],[1,-1]].forEach(function(wp,ix){
+    var wg = new THREE.Group();
+    var tire = new THREE.Mesh(tireGeo, mat(0x15171a,0.95)); tire.rotation.z = Math.PI/2; tire.castShadow=true; wg.add(tire);
+    var hubMat = new THREE.MeshStandardMaterial({color:rim.c, roughness:0.3, metalness:0.8});
+    var hub = new THREE.Mesh(hubGeo, hubMat); hub.rotation.z = Math.PI/2; wg.add(hub);
+    carParts.rimMats.push(hubMat);
+    wg.position.set(wp[0]*(W/2-0.02), 0.34*rim.s, wp[1]*(L/2-0.72));
+    carGroup.add(wg); carParts.wheels.push(wg);
+    if(wp[1]>0) carParts.frontWheels.push(wg);
+  });
+  // spoiler (tuning)
+  var sp = new THREE.Group();
+  var spMat = new THREE.MeshStandardMaterial({color:0x14161a, roughness:0.45, metalness:0.3});
+  var wing = new THREE.Mesh(new THREE.BoxGeometry(W*0.92, 0.06, 0.42), spMat); wing.position.y=0.5; sp.add(wing);
+  [-1,1].forEach(function(s){ var leg = new THREE.Mesh(new THREE.BoxGeometry(0.07,0.5,0.07), spMat);
+    leg.position.set(s*W*0.32, 0.25, 0); sp.add(leg); });
+  sp.position.set(0, 0.32+H, -L/2+0.25); sp.visible=false; carGroup.add(sp);
+  carParts.spoiler = sp;
+  // A modell mindig az autó AKTUÁLIS helyén (carPos) legyen, ne a spawn
+  // ponton — különben autóváltás / felni-váltás után a garázs-kamera
+  // üres földet kering körbe, miközben a kocsi máshol van.
+  carGroup.position.copy(carPos);
+  carGroup.rotation.y = state.heading;
+  scene.add(carGroup);
+  applyLook();
+  saveGame(); // autóváltás / felni-váltás / tuning-visszaállítás mentése
+  document.getElementById('gearRow').textContent = cfg.name.toUpperCase() + ' · ' + cfg.plate;
+}
+function applyLook(){
+  if(!carGroup) return;
+  var t = tune(), cfg = CARS[state.carId];
+  carParts.bodyMat.color.setHex(t.color);
+  carParts.hoodMat.color.setHex(t.hood==='black'? 0x14161a : t.hood==='carbon'? 0x2e3236 : t.color);
+  carParts.hoodMat.roughness = t.hood==='carbon'? 0.25 : 0.4;
+  var rim = RIMS[t.rim];
+  carParts.rimMats.forEach(function(m){ m.color.setHex(rim.c); });
+  carParts.spoiler.visible = t.spoiler>0;
+  carParts.spoiler.scale.set(1, t.spoiler===2? 1.5:0.8, t.spoiler===2? 1.25:0.85);
+  var lc = LIGHTCOLS[t.light];
+  carParts.lightMat.color.setHex(lc.v); carParts.lightMat.emissive.setHex(lc.v);
+  carParts.lightMat.emissiveIntensity = 0.8 + t.lightPow*0.3;
+  carParts.spots.forEach(function(s){ s.color.setHex(lc.v); s.intensity = t.lightPow*11; });
+  saveGame(); // külső tuning (szín, felni, motorháztető, spoiler, fény) mentése
+}
+
+/* ================= IRÁNYÍTÁS ================= */
+var input = {gas:false, brake:false, left:false, right:false};
+var keysDown = {};
+addEventListener('keydown', function(e){
+  keysDown[e.code]=true;
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].indexOf(e.code)>=0) e.preventDefault();
+  if(e.code==='KeyG') toggleGarage();
+  if(e.code==='KeyM') toggleMap();
+  if(e.code==='KeyR') resetToRoad();
+  syncKeys();
+});
+addEventListener('keyup', function(e){ keysDown[e.code]=false; syncKeys(); });
+function syncKeys(){
+  input.gas = !!keysDown['KeyW']||!!keysDown['ArrowUp']||touchState.gas;
+  input.brake = !!keysDown['KeyS']||!!keysDown['ArrowDown']||touchState.brake;
+  input.left = !!keysDown['KeyA']||!!keysDown['ArrowLeft']||touchState.left;
+  input.right = !!keysDown['KeyD']||!!keysDown['ArrowRight']||touchState.right;
+}
+var touchState = {gas:false, brake:false, left:false, right:false};
+function bindTouch(id, prop){
+  var el = document.getElementById(id);
+  function on(e){ e.preventDefault(); touchState[prop]=true; el.classList.add('on'); syncKeys(); startAudio(); }
+  function off(e){ e.preventDefault(); touchState[prop]=false; el.classList.remove('on'); syncKeys(); }
+  el.addEventListener('pointerdown', on);
+  el.addEventListener('pointerup', off);
+  el.addEventListener('pointercancel', off);
+  el.addEventListener('pointerleave', off);
+  el.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+}
+bindTouch('btnGas','gas'); bindTouch('btnBrake','brake');
+bindTouch('btnLeft','left'); bindTouch('btnRight','right');
+
+/* ================= FIZIKA / JÁTÉKMENET ================= */
+var carPos = new THREE.Vector3(spawn.x, 0, spawn.z);
+var steerVis = 0, msgTimer = null;
+function showMsg(txt, ms){
+  var m = document.getElementById('msg');
+  m.textContent = txt; m.style.display='block';
+  if(msgTimer) clearTimeout(msgTimer);
+  msgTimer = setTimeout(function(){ m.style.display='none'; }, ms||2600);
+}
+/* Az úthálózatot egyszer, indításkor lapos szakaszlistává alakítjuk.
+   Korábban minden képkocka végigment az összes út összes pontján
+   Math.hypot-hívásokkal — ez volt a fizika legdrágább része. */
+function buildRoadSegs(){
+  roadSegs = [];
+  for(var i=0;i<roadNets.length;i++){
+    var rn = roadNets[i], pts = rn.pts;
+    for(var j=0;j<pts.length-1;j++){
+      var ax=pts[j].x, az=pts[j].z, bx=pts[j+1].x, bz=pts[j+1].z;
+      var abx=bx-ax, abz=bz-az;
+      roadSegs.push({ax:ax, az:az, bx:bx, bz:bz, hw:rn.w/2,
+        len2:(abx*abx+abz*abz)||1,
+        minx:Math.min(ax,bx), maxx:Math.max(ax,bx),
+        minz:Math.min(az,bz), maxz:Math.max(az,bz)});
+    }
+  }
+}
+function distToRoads(x,z){
+  if(!roadSegs.length) buildRoadSegs();
+  var best = 1e9;
+  for(var i=0;i<roadSegs.length;i++){
+    var s = roadSegs[i];
+    var pad = best + s.hw + 1;
+    if(x < s.minx-pad || x > s.maxx+pad || z < s.minz-pad || z > s.maxz+pad) continue;
+    var abx=s.bx-s.ax, abz=s.bz-s.az;
+    var t=((x-s.ax)*abx+(z-s.az)*abz)/s.len2;
+    t = t<0?0:(t>1?1:t);
+    var dx=x-(s.ax+abx*t), dz=z-(s.az+abz*t);
+    var d=Math.sqrt(dx*dx+dz*dz)-s.hw;
+    if(d<best) best=d;
+  }
+  return best; // <=0 → úton
+}
+function nearestRoadPoint(x,z){
+  if(!roadSegs.length) buildRoadSegs();
+  var best=1e9, bp=null, bh=0;
+  for(var i=0;i<roadSegs.length;i++){
+    var s = roadSegs[i];
+    var abx=s.bx-s.ax, abz=s.bz-s.az;
+    var t=((x-s.ax)*abx+(z-s.az)*abz)/s.len2;
+    t = t<0?0:(t>1?1:t);
+    var px=s.ax+abx*t, pz=s.az+abz*t, d=(x-px)*(x-px)+(z-pz)*(z-pz);
+    if(d<best){ best=d; bp={x:px,z:pz}; bh=Math.atan2(abx,abz); }
+  }
+  return {p:bp, heading:bh};
+}
+function resetToRoad(){
+  var r = nearestRoadPoint(carPos.x, carPos.z);
+  if(r.p){ carPos.set(r.p.x, 0, r.p.z); state.heading = r.heading; state.speed = 0; showMsg('Vissza az útra 🚗'); }
+}
+var lastZone = '';
+function updateZone(){
+  var name='Nyílt vidék', sub='Szabad autózás · nézz körül a térképen', found=null;
+  for(var i=0;i<zones.length;i++){
+    var zn=zones[i], d=Math.hypot(carPos.x-zn.x, carPos.z-zn.z);
+    if(d<zn.r){ found=zn; break; }
+  }
+  if(Math.abs(carPos.z+392)<17 && !found) { name='Autópálya'; sub='2×2 sáv · felhajtók mindkét falu felől'; }
+  else if(found){ name=found.name; sub=found.sub; }
+  if(name!==lastZone){
+    lastZone=name;
+    document.getElementById('locName').textContent = name;
+    document.getElementById('locSub').textContent = sub + ' · ' + CARS[state.carId].plate;
+    if(state.playing) showMsg('📍 ' + name, 1800);
+  }
+  var onTrack = Math.hypot(carPos.x-TRACK_CENTER.x, carPos.z-TRACK_CENTER.z) < 220;
+  document.getElementById('lapBox').style.display = onTrack? 'block':'none';
+  if(onTrack) updateLaps();
+}
+function fmtTime(ms){
+  var s = ms/1000, m = Math.floor(s/60), ss = (s%60);
+  return m + ':' + (ss<10?'0':'') + ss.toFixed(1);
+}
+function updateLaps(){
+  var now = performance.now();
+  var cp = checkpoints[state.cpIndex];
+  if(cp && Math.hypot(carPos.x-cp.x, carPos.z-cp.z) < 17){
+    if(state.cpIndex===0 && !state.lapArmed){
+      state.lapArmed = true; state.lapStart = now; state.cpIndex = 1;
+      showMsg('🏁 Kör indult! Kövesd a pályát körbe.', 2000);
+    } else if(state.cpIndex>0){
+      state.cpIndex++;
+      if(state.cpIndex>=checkpoints.length){
+        var t = now - state.lapStart;
+        state.laps++;
+        if(!state.bestLap || t<state.bestLap) state.bestLap = t;
+        showMsg('🏁 Kör kész: ' + fmtTime(t) + ' · Körök: ' + state.laps, 3200);
+        state.cpIndex = 0; state.lapArmed = false; // a következő kör csak a rajtvonalon
+        // áthaladva élesedjen újra — különben a számláló 1-nél beragad
+      }
+    }
+  }
+  document.getElementById('lapInfo').textContent = 'Kör: ' + state.laps + (state.bestLap? ' · Legjobb: ' + fmtTime(state.bestLap):'');
+  document.getElementById('lapTime').textContent = state.lapArmed? 'Idő: ' + fmtTime(now-state.lapStart) : 'Állj a rajt/cél vonalra a méréshez';
+}
+function stepPhysics(dt){
+  var st = effStats();
+  var off = distToRoads(carPos.x, carPos.z) > 0.5;
+  var topEff = st.top * (off? 0.45:1);
+  if(input.gas){
+    var a = st.acc * (1 - Math.max(0,state.speed)/ (topEff*1.15));
+    state.speed += Math.max(0.6, a) * dt;
+  } else if(input.brake){
+    if(state.speed > 0.6) state.speed -= st.brake * dt;
+    else state.speed = Math.max(state.speed - 6*dt, -9); // tolatás
+  } else {
+    state.speed -= state.speed * 0.35 * dt; // motorfék
+    if(Math.abs(state.speed)<0.05) state.speed = 0;
+  }
+  // gördülési ellenállás + légellenállás
+  state.speed -= state.speed * (off? 0.55:0.06) * dt;
+  if(state.speed > topEff) state.speed = Math.max(topEff, state.speed - 14*dt);
+  if(state.speed < -9) state.speed = -9;
+  // kormányzás
+  var steerIn = (input.left?1:0) - (input.right?1:0);
+  steerVis += ((steerIn*0.5) - steerVis) * Math.min(1, dt*10);
+  var spd = Math.abs(state.speed);
+  if(spd > 0.15){
+    var turn = steerIn * 1.55 * st.grip * (off? 0.8:1) / (1 + spd*0.055);
+    state.heading += turn * dt * (state.speed<0? -1:1);
+  }
+  var fx = Math.sin(state.heading), fz = Math.cos(state.heading);
+  carPos.x += fx * state.speed * dt;
+  carPos.z += fz * state.speed * dt;
+  // világ széle
+  var lim = WORLD-30;
+  carPos.x = Math.max(-lim, Math.min(lim, carPos.x));
+  carPos.z = Math.max(-lim, Math.min(lim, carPos.z));
+  // ütközés házakkal / fákkal
+  for(var i=0;i<colliders.length;i++){
+    var c = colliders[i], dx = carPos.x-c.x, dz = carPos.z-c.z;
+    var d2 = dx*dx+dz*dz, rr = c.r+1.1;
+    if(d2 < rr*rr && d2>0.0001){
+      var d = Math.sqrt(d2);
+      carPos.x = c.x + dx/d*rr; carPos.z = c.z + dz/d*rr;
+      if(Math.abs(state.speed)>4) showMsg('💥 Ütközés!', 900);
+      state.speed *= 0.35;
+    }
+  }
+  carGroup.position.copy(carPos);
+  carGroup.rotation.y = state.heading;
+  // kerékforgás + első kerekek fordulása
+  var spin = state.speed * dt / 0.34;
+  carParts.wheels.forEach(function(w){ w.rotation.x += spin; });
+  carParts.frontWheels.forEach(function(w){ w.rotation.y = steerVis; });
+  return off;
+}
+
+/* ============ FELTŰNŐ FELHAJTÓK / LEHAJTÓK (vastag ív, nyilak, portáltáblák) ============ */
+function roadMeshY(pts, w, color, y){
+  var n=pts.length, verts=[], idx=[], hw=w/2;
+  for(var i=0;i<n;i++){
+    var p=pts[i], pp=pts[Math.max(0,i-1)], pn=pts[Math.min(n-1,i+1)];
+    var dx=pn.x-pp.x, dz=pn.z-pp.z, L=Math.hypot(dx,dz)||1, nx=-dz/L, nz=dx/L;
+    verts.push(p.x+nx*hw, y, p.z+nz*hw, p.x-nx*hw, y, p.z-nz*hw);
+  }
+  for(var s=0;s<n-1;s++){ var a=s*2, b=(s+1)*2; idx.push(a,b,a+1, b,b+1,a+1); }
+  var g=new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(verts,3));
+  g.setIndex(idx); g.computeVertexNormals();
+  var m=new THREE.Mesh(g, new THREE.MeshStandardMaterial({color:color, roughness:0.92, polygonOffset:true, polygonOffsetFactor:-1}));
+  m.receiveShadow=true; scene.add(m);
+  roadNets.push({pts:pts, w:w, color:color});
+  return m;
+}
+function roadArrows(pts, every){
+  var grp = new THREE.Group();
+  var am = new THREE.MeshStandardMaterial({color:0xffe14d, emissive:0xa87f00, emissiveIntensity:0.55, roughness:0.6});
+  for(var i=4;i<pts.length-3;i+=every){
+    var p=pts[i], q=pts[i+2];
+    var ang=Math.atan2(q.x-p.x, q.z-p.z);
+    var shaft=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.05,3.4), am);
+    shaft.position.set(p.x,0.14,p.z); shaft.rotation.y=ang; grp.add(shaft);
+    var head=new THREE.Mesh(new THREE.ConeGeometry(1.15,2.4,4), am);
+    head.rotation.x=Math.PI/2; head.rotation.y=ang+Math.PI/4;
+    head.position.set(p.x+Math.sin(ang)*2.4, 0.14, p.z+Math.cos(ang)*2.4); grp.add(head);
+    // fehér szegélycsíkok
+    [-1,1].forEach(function(s){
+      var dx=q.x-p.x, dz=q.z-p.z, L=Math.hypot(dx,dz)||1, nx=-dz/L, nz=dx/L;
+      var edge=new THREE.Mesh(new THREE.BoxGeometry(0.35,0.04,4.6),
+        new THREE.MeshStandardMaterial({color:0xffffff, roughness:0.7}));
+      edge.position.set(p.x+nx*s*5.4, 0.12, p.z+nz*s*5.4); edge.rotation.y=ang; grp.add(edge);
+    });
+    // narancs terelőbóják a külső íven
+    var cone=new THREE.Mesh(new THREE.ConeGeometry(0.42,1.0,8),
+      new THREE.MeshStandardMaterial({color:0xff7a1a, roughness:0.7}));
+    var dx2=q.x-p.x, dz2=q.z-p.z, L2=Math.hypot(dx2,dz2)||1;
+    cone.position.set(p.x+(-dz2/L2)*6.4, 0.5, p.z+(dx2/L2)*6.4); cone.castShadow=true; grp.add(cone);
+  }
+  scene.add(grp);
+}
+function gantry(x, z, text){
+  var grp=new THREE.Group();
+  [-9,9].forEach(function(s){
+    var post=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.28,7.6,10), mat(0x59616a,0.45,0.7));
+    post.position.set(s,3.8,0); post.castShadow=true; grp.add(post);
+  });
+  var beam=new THREE.Mesh(new THREE.BoxGeometry(19,0.5,0.5), mat(0x59616a,0.45,0.7));
+  beam.position.y=7.4; grp.add(beam);
+  var cv=document.createElement('canvas'); cv.width=1024; cv.height=160;
+  var c=cv.getContext('2d');
+  c.fillStyle='#14532d'; c.fillRect(0,0,1024,160);
+  c.strokeStyle='#fff'; c.lineWidth=10; c.strokeRect(8,8,1008,144);
+  c.fillStyle='#fff'; c.font='bold 74px Arial'; c.textAlign='center'; c.textBaseline='middle';
+  c.fillText(text,512,84);
+  var tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace;
+  var board=new THREE.Mesh(new THREE.BoxGeometry(15,2.3,0.15),
+    [mat(0x333,0.6),mat(0x333,0.6),mat(0x333,0.6),mat(0x333,0.6),
+     new THREE.MeshStandardMaterial({map:tex,roughness:0.55}), mat(0x222,0.6)]);
+  board.position.y=5.9; grp.add(board);
+  grp.position.set(x,0,z);
+  scene.add(grp);
+}
+function buildProminentRamps(){
+  // VILÁGÍTÓZÖLD, VASTAG felhajtó/lehajtó ívek — fizikailag rákötnek az autópályára (észak)
+  var RAMP = 0x39d353;
+  // NYUGAT — felhajtó Hídvég felől (észak felé, majd keletnek rá az autópályára)
+  var onW = curvePts([[-420,-288],[-418,-326],[-402,-360],[-362,-384],[-282,-392],[-186,-392],[-110,-392]], 70);
+  roadMeshY(onW, 13, RAMP, 0.09); roadArrows(onW, 12);
+  // NYUGAT — lehajtó az autópályáról Hídvég felé
+  var offW = curvePts([[-96,-392],[-182,-392],[-252,-386],[-308,-368],[-352,-338],[-386,-308],[-414,-280]], 70);
+  roadMeshY(offW, 13, RAMP, 0.09); roadArrows(offW.slice().reverse(), 12);
+  // KELET — felhajtó Hajnalfalu felől
+  var onE = curvePts([[480,-288],[478,-328],[460,-362],[414,-386],[322,-392],[232,-392],[160,-392]], 70);
+  roadMeshY(onE, 13, RAMP, 0.09); roadArrows(onE, 12);
+  // KELET — lehajtó az autópályáról Hajnalfalu felé
+  var offE = curvePts([[168,-392],[262,-392],[342,-390],[402,-378],[448,-352],[470,-318],[478,-282]], 70);
+  roadMeshY(offE, 13, RAMP, 0.09); roadArrows(offE.slice().reverse(), 12);
+  // gyorsítósávok az autópálya déli szélén, a ráhajtás folytatásaként
+  roadMeshY([new THREE.Vector3(-420,0,-379.5), new THREE.Vector3(-100,0,-379.5)], 7, RAMP, 0.08);
+  roadMeshY([new THREE.Vector3(480,0,-379.5), new THREE.Vector3(150,0,-379.5)], 7, RAMP, 0.08);
+  // nagy portáltáblák az autópálya felett a csomópontoknál
+  gantry(-255, -392, '⬆ AUTÓPÁLYA · FELHAJTÓ');
+  gantry(-165, -392, 'LEHAJTÓ ➜ HÍDVÉG');
+  gantry(320, -392, '⬆ AUTÓPÁLYA · FELHAJTÓ');
+  gantry(235, -392, 'LEHAJTÓ ➜ HAJNALFALU');
+  makeSign(-438, -292, Math.PI, 'FELHAJTÓ ⬆', '#14532d');
+  makeSign(498, -292, Math.PI, 'FELHAJTÓ ⬆', '#14532d');
+  makeSign(-384, -258, Math.PI, 'LEHAJTÓ ⬇', '#7a4a12');
+  makeSign(464, -258, Math.PI, 'LEHAJTÓ ⬇', '#7a4a12');
+}
+
+/* ================= HANG ================= */
+function startAudio(){
+  if(audioCtx) { if(audioCtx.state==='suspended') audioCtx.resume(); return; }
+  try{
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    engOsc = audioCtx.createOscillator(); engOsc.type='sawtooth'; engOsc.frequency.value=55;
+    var filt = audioCtx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=420;
+    engGain = audioCtx.createGain(); engGain.gain.value=0.0;
+    engOsc.connect(filt); filt.connect(engGain); engGain.connect(audioCtx.destination);
+    engOsc.start();
+  }catch(e){ audioCtx=null; }
+}
+function updateAudio(){
+  if(!audioCtx || !engOsc) return;
+  var target = state.playing? 0.028 + Math.abs(state.speed)*0.0011 : 0.0;
+  engGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.08);
+  engOsc.frequency.setTargetAtTime(52 + Math.abs(state.speed)*2.6 + (input.gas?14:0), audioCtx.currentTime, 0.06);
+}
+
+/* ================= TÉRKÉPEK (2D) ================= */
+/* A statikus térképréteg (utak, pontok, feliratok) egyszer készül el és
+   gyorsítótárba kerül — korábban minden frissítéskor az egész úthálózatot
+   újra kellett vonalazni, ami szintén a főszálat terhelte. */
+var mapStaticCache = {};
+function staticMapLayer(Wpx, Hpx, big){
+  var key = Wpx+'x'+Hpx+(big?'b':'s');
+  if(mapStaticCache[key]) return mapStaticCache[key];
+  var off = document.createElement('canvas'); off.width=Wpx; off.height=Hpx;
+  var ctx = off.getContext('2d');
+  ctx.fillStyle = big? '#0d2018':'#12261c'; ctx.fillRect(0,0,Wpx,Hpx);
+  var sc = (Wpx*0.94) / (WORLD*2);
+  function X(x){ return Wpx/2 + x*sc; } function Y(z){ return Hpx/2 + z*sc; }
+  for(var i=0;i<roadNets.length;i++){
+    var rn = roadNets[i];
+    // kis térképen is világos, vastag vonalak — sötét alapon olvasható legyen
+    ctx.strokeStyle = rn.color===0x8a6b45? '#c99a5e' : rn.color===0x39d353? '#39d353'
+      : (rn.w>=20? '#cdd4db':'#a7b1ba');
+    ctx.lineWidth = Math.max(big?2.5:2.5, rn.w*sc*(big?1:1.15));
+    ctx.lineCap='round'; ctx.beginPath();
+    rn.pts.forEach(function(p,j){ if(j===0) ctx.moveTo(X(p.x),Y(p.z)); else ctx.lineTo(X(p.x),Y(p.z)); });
+    ctx.stroke();
+  }
+  // versenypálya kiemelés
+  if(trackPtsGlobal){
+    ctx.strokeStyle='#d9b8ff'; ctx.lineWidth=big?5:3.5; ctx.beginPath();
+    trackPtsGlobal.forEach(function(p,j){ if(j===0) ctx.moveTo(X(p.x),Y(p.z)); else ctx.lineTo(X(p.x),Y(p.z)); });
+    ctx.closePath(); ctx.stroke();
+  }
+  function dot(x,z,c,r){ ctx.fillStyle=c; ctx.beginPath(); ctx.arc(X(x),Y(z),r,0,7); ctx.fill(); }
+  dot(-420,60,'#ff9d5c', big?7:4.5); dot(480,40,'#7dd0ff', big?7:4.5);
+  dot(-300,60,'#6ec3ff', big?7:4.5); dot(-150,300,'#ffd34d', big?6:4.5);
+  dot(-420,-330,'#39d353', big?7:4.5); dot(480,-330,'#39d353', big?7:4.5);
+  dot(516,-16,'#ffffff', big?5:3.5);
+  if(big){
+    ctx.fillStyle='#e8eef2'; ctx.font='bold 19px Arial'; ctx.textAlign='left';
+    ctx.fillText('HÍDVÉG', X(-420)+12, Y(60));
+    ctx.fillText('HAJNALFALU ⛪', X(480)+12, Y(40));
+    ctx.fillText('ÉJSZAKAI HÍD', X(-300)+12, Y(60)-14);
+    ctx.fillText('HAJNALI VÁROS', X(-150)+12, Y(300));
+    ctx.fillText('VERSENYPÁLYA', X(60)+12, Y(430));
+    ctx.fillText('AUTÓPÁLYA', X(-700), Y(-392)-14);
+    ctx.fillStyle='#39d353';
+    ctx.fillText('⬆ FELHAJTÓ', X(-420)-16, Y(-330)-16);
+    ctx.fillText('⬆ FELHAJTÓ', X(480)-16, Y(-330)-16);
+    ctx.fillStyle='#e8eef2';
+    ctx.fillText('SZERPENTIN', X(-190), Y(6));
+    ctx.fillText('ÉSZAKI ÚT', X(-478), Y(-286));
+    ctx.fillText('500 m', 24, Hpx-30);
+    ctx.strokeStyle='#e8eef2'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(24, Hpx-18); ctx.lineTo(24+500*sc, Hpx-18); ctx.stroke();
+  }
+  mapStaticCache[key] = off;
+  return off;
+}
+function drawMap(cv, big){
+  var ctx = cv.getContext('2d'), Wpx = cv.width, Hpx = cv.height;
+  ctx.drawImage(staticMapLayer(Wpx, Hpx, big), 0, 0);
+  var sc = (Wpx*0.94) / (WORLD*2);
+  function X(x){ return Wpx/2 + x*sc; } function Y(z){ return Hpx/2 + z*sc; }
+  // játékos nyíl — nagyobb, fehér körvonallal, hogy sötét alapon is látszódjon
+  var px=X(carPos.x), py=Y(carPos.z);
+  ctx.save(); ctx.translate(px,py); ctx.rotate(Math.PI - state.heading);
+  ctx.fillStyle='#ffd34d'; ctx.strokeStyle='#111111'; ctx.lineWidth=big?2:1.6;
+  ctx.beginPath();
+  ctx.moveTo(0,-(big?11:9)); ctx.lineTo(big?7:6, big?9:7); ctx.lineTo(-(big?7:6), big?9:7); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle='#ffd34d'; ctx.beginPath(); ctx.arc(px,py,big?4:3.5,0,7); ctx.fill();
+}
+
+/* ================= GARÁZS UI ================= */
+function carCardHTML(id){
+  var c = CARS[id];
+  var st = Object.keys(c.stats).map(function(k){
+    return '<div class="statRow"><span>'+k+'</span><div class="bar"><i style="width:'+c.stats[k]+'%"></i></div></div>';
+  }).join('');
+  return '<div class="nm">'+c.name+'</div><div class="tp">'+c.type+' · '+c.plate+'</div><div class="ds">'+c.desc+'</div>'+st;
+}
+function renderCarCards(){
+  ['startCars','garageCars'].forEach(function(cid){
+    var wrap = document.getElementById(cid); wrap.innerHTML='';
+    Object.keys(CARS).forEach(function(id){
+      var b = document.createElement('button');
+      b.className = 'carCard' + (state.carId===id? ' sel':'');
+      b.innerHTML = carCardHTML(id);
+      b.addEventListener('click', function(){ selectCar(id); });
+      wrap.appendChild(b);
+    });
+  });
+}
+function selectCar(id){
+  state.carId = id; state.speed = 0;
+  buildCar(); renderCarCards(); renderPerf(); renderLook();
+  showMsg('🚗 ' + CARS[id].name + ' · ' + CARS[id].plate, 1800);
+}
+function renderPerf(){
+  var wrap = document.getElementById('tab-perf'); wrap.innerHTML='';
+  var st = effStats();
+  var head = document.createElement('p'); head.className='sub';
+  head.textContent = CARS[state.carId].name + ' · Végsebesség kb. ' + Math.round(st.top*3.6) + ' km/h · a csúszkák helyett léptetőgombokkal állítod, minden szint érezhető.';
+  wrap.appendChild(head);
+  PERF.forEach(function(p){
+    var row = document.createElement('div'); row.className='tuneRow';
+    var val = tune().perf[p.k];
+    var pips = ''; for(var i=0;i<p.max;i++) pips += '<div class="pip'+(i<val?' on':'')+'"></div>';
+    row.innerHTML = '<div class="lab"><b>'+p.n+'</b><small>'+p.d+'</small></div><div class="pips">'+pips+'</div>';
+    var stepper = document.createElement('div'); stepper.className='stepper';
+    var minus = document.createElement('button'); minus.textContent='−';
+    var plus = document.createElement('button'); plus.textContent='+';
+    minus.addEventListener('click', function(){ tune().perf[p.k]=Math.max(0, tune().perf[p.k]-1); saveGame(); renderPerf(); });
+    plus.addEventListener('click', function(){ tune().perf[p.k]=Math.min(p.max, tune().perf[p.k]+1); saveGame(); renderPerf(); });
+    stepper.appendChild(minus); stepper.appendChild(plus);
+    row.appendChild(stepper); wrap.appendChild(row);
+  });
+}
+function optButtons(wrapId, items, current, cb){
+  var wrap = document.getElementById(wrapId); wrap.innerHTML='';
+  items.forEach(function(it, ix){
+    var b = document.createElement('button');
+    b.className = 'opt' + (current===ix? ' sel':'');
+    b.textContent = it.n;
+    b.addEventListener('click', function(){ cb(ix); renderLook(); });
+    wrap.appendChild(b);
+  });
+}
+function renderLook(){
+  var t = tune();
+  var sw = document.getElementById('swColors'); sw.innerHTML='';
+  COLOR_CHOICES.forEach(function(c){
+    var b = document.createElement('button');
+    b.className = 'sw' + (t.color===c.v? ' sel':'');
+    b.style.background = '#'+c.v.toString(16).padStart(6,'0');
+    b.title = c.n; b.setAttribute('aria-label', c.n);
+    b.addEventListener('click', function(){ t.color = c.v; applyLook(); renderLook(); });
+    sw.appendChild(b);
+  });
+  optButtons('optRims', RIMS, t.rim, function(ix){ t.rim=ix; buildCar(); });
+  optButtons('optHood', HOODS, HOODS.findIndex(function(h){return h.k===t.hood;}), function(ix){ t.hood=HOODS[ix].k; applyLook(); });
+  optButtons('optSpoiler', SPOILERS, t.spoiler, function(ix){ t.spoiler=ix; applyLook(); });
+  optButtons('optLights', LIGHTCOLS, t.light, function(ix){ t.light=ix; applyLook(); });
+  document.getElementById('rngLight').value = t.lightPow;
+}
+function toggleGarage(force){
+  state.garageOpen = force!=null? force : !state.garageOpen;
+  document.getElementById('garage').style.display = state.garageOpen? 'flex':'none';
+  if(state.garageOpen){ renderCarCards(); renderPerf(); renderLook(); }
+}
+function toggleMap(force){
+  state.mapOpen = force!=null? force : !state.mapOpen;
+  document.getElementById('mapOverlay').style.display = state.mapOpen? 'flex':'none';
+  if(state.mapOpen) drawMap(document.getElementById('bigmap'), true);
+}
+
+/* ================= KAMERA + FŐ CIKLUS ================= */
+var camPos = new THREE.Vector3(0,6,250), garageAngle = 0, frame = 0;
+function animate(){
+  requestAnimationFrame(animate);
+  try{
+    var nowMs = performance.now();
+    var dt = Math.min((nowMs - clock.last)/1000, 0.05); clock.last = nowMs;
+    var off = false;
+    if(state.playing && !state.garageOpen && !state.mapOpen) off = stepPhysics(dt);
+    if(carGroup){
+      if(state.garageOpen){
+        garageAngle += dt*0.5;
+        var gx = carPos.x + Math.sin(garageAngle)*7.5, gz = carPos.z + Math.cos(garageAngle)*7.5;
+        camera.position.lerp(new THREE.Vector3(gx, 2.6, gz), 0.08);
+        camera.lookAt(carPos.x, 1.0, carPos.z);
+      } else {
+        var back = 8.5 + Math.abs(state.speed)*0.06;
+        var tx = carPos.x - Math.sin(state.heading)*back;
+        var tz = carPos.z - Math.cos(state.heading)*back;
+        camPos.lerp(new THREE.Vector3(tx, 3.4 + Math.abs(state.speed)*0.012, tz), 1 - Math.pow(0.0001, dt));
+        camera.position.copy(camPos);
+        camera.lookAt(carPos.x + Math.sin(state.heading)*7, 1.1, carPos.z + Math.cos(state.heading)*7);
+      }
+      var sun = scene.userData.sun;
+      sun.position.set(carPos.x-260, 320, carPos.z-140);
+      sun.target = carGroup;
+    }
+    // HUD
+    document.getElementById('speedVal').textContent = Math.round(Math.abs(state.speed)*3.6);
+    if(frame % 12 === 0){ updateZone(); drawMap(document.getElementById('minimap'), false); }
+    if(state.mapOpen && frame % 30 === 0) drawMap(document.getElementById('bigmap'), true);
+    updateAudio();
+    frame++;
+    renderer.render(scene, camera);
+  }catch(err){
+    var b=document.getElementById('errBox'); b.style.display='block'; b.textContent='Hiba: '+err.message;
+  }
+}
+
+/* ================= INDÍTÁS ================= */
+function init(){
+  loadGame(); // mentett autó + tuning visszaállítása újratöltéskor
+  initThree();
+  buildWorld();
+  buildExtraNetwork();
+  buildProminentRamps();
+  buildRoadSegs(); // útszakasz-lista előre, hogy vezetés közben ne kelljen számolni
+  state.heading = spawn.heading;
+  carPos.set(spawn.x, 0, spawn.z);
+  camPos.set(spawn.x - 12, 4, spawn.z);
+  buildCar();
+  renderCarCards(); renderPerf(); renderLook();
+  // „Mégis játszom állóban” — álló telefonon is elindulhat a játék
+  document.getElementById('btnPlayPortrait').addEventListener('click', function(){
+    document.body.classList.add('portrait-ok');
+    document.getElementById('rotate').style.display='none';
+  });
+  document.getElementById('btnStart').addEventListener('click', function(){    var scr = document.getElementById('startScreen');
+    if(scr.style.display==='none') return;
+    // Először tűnjön el a menü (azonnali visszajelzés a kattintásra),
+    // a játék csak a következő képkockákban indul — így a kattintás
+    // kezelője sosem végez nehéz munkát és nem fagy meg az oldal.
+    scr.style.display='none';
+    requestAnimationFrame(function(){
+      requestAnimationFrame(function(){
+        state.playing = true; startAudio();
+        showMsg('🏁 Szabad a pálya! Fedezd fel a két falut, a szerpentint és az autópályát.', 3600);
+      });
+    });
+  });
+  document.getElementById('btnGarage').addEventListener('click', function(){ toggleGarage(); });
+  document.getElementById('btnDrive').addEventListener('click', function(){ toggleGarage(false); state.playing=true; startAudio(); });
+  document.getElementById('btnMap').addEventListener('click', function(){ toggleMap(); });
+  document.getElementById('btnCloseMap').addEventListener('click', function(){ toggleMap(false); });
+  document.getElementById('btnReset').addEventListener('click', resetToRoad);
+  document.getElementById('btnResetTune').addEventListener('click', function(){
+    state.tunes[state.carId] = defaultTune(state.carId);
+    buildCar(); renderPerf(); renderLook(); showMsg('Tuning visszaállítva gyárira');
+  });
+  document.querySelectorAll('.tab').forEach(function(tab){
+    tab.addEventListener('click', function(){
+      document.querySelectorAll('.tab').forEach(function(x){ x.classList.remove('sel'); });
+      tab.classList.add('sel');
+      ['cars','perf','look'].forEach(function(k){
+        document.getElementById('tab-'+k).style.display = tab.dataset.tab===k? 'block':'none';
+      });
+    });
+  });
+  document.getElementById('rngLight').addEventListener('input', function(e){
+    tune().lightPow = parseInt(e.target.value,10); applyLook(); saveGame();
+  });
+  document.addEventListener('pointerdown', function(){ if(state.playing) startAudio(); }, {once:false});
+  updateZone();
+  animate();
+}
+init();
+</script>
+</body>
+</html>
